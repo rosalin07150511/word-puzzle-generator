@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Word Puzzle 產生器</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+        .controls { background: #f4f4f4; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .grid-container { display: grid; gap: 2px; margin-top: 20px; border: 2px solid #333; width: fit-content; }
+        .cell { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 1px solid #ccc; font-weight: bold; font-family: monospace; }
+        .word-list { margin-top: 20px; }
+        .answer-key { margin-top: 40px; color: red; display: none; } /* 預設不顯示答案 */
+        @media print {
+            .no-print { display: none; }
+            .answer-key { display: block; page-break-before: always; } /* 列印時答案分頁顯示 */
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <h1>Word Puzzle 產生器</h1>
+    <div class="controls">
+        <label>尺寸：</label>
+        <select id="gridSize">
+            <option value="10">10 x 10</option>
+            <option value="15">15 x 15</option>
+            <option value="20">20 x 20</option>
+        </select>
+        
+        <label>大小寫：</label>
+        <select id="textCase">
+            <option value="upper">全部大寫</option>
+            <option value="lower">全部小寫</option>
+        </select>
+        <br><br>
+        <label>輸入單字 (用逗號隔開)：</label><br>
+        <textarea id="wordInput" rows="3" style="width: 100%">APPLE, BANANA, CHERRY, ORANGE</textarea>
+        <br><br>
+        <button onclick="generatePuzzle()">產生謎題</button>
+        <button onclick="window.print()">匯出 PDF (列印)</button>
+    </div>
+</div>
+
+<div id="puzzleOutput">
+    <h2 id="puzzleTitle">Word Search Puzzle</h2>
+    <div id="grid" class="grid-container"></div>
+    <div class="word-list">
+        <h3>待找單字：</h3>
+        <div id="wordDisplay"></div>
+    </div>
+</div>
+
+<div id="answerSection" class="answer-key">
+    <h2>答案 (Answer Key)</h2>
+    <div id="answerGrid" class="grid-container"></div>
+</div>
+
+<script>
+function generatePuzzle() {
+    const size = parseInt(document.getElementById('gridSize').value);
+    const useUpper = document.getElementById('textCase').value === 'upper';
+    let words = document.getElementById('wordInput').value.split(',').map(s => s.trim().toUpperCase()).filter(s => s !== "");
+    
+    // 1. 初始化網格 (空值)
+    let grid = Array(size).fill().map(() => Array(size).fill(''));
+    let answerGrid = Array(size).fill().map(() => Array(size).fill('-'));
+
+    // 2. 放置單字邏輯 (簡化版：水平與垂直)
+    words.forEach(word => {
+        let placed = false;
+        let attempts = 0;
+        while (!placed && attempts < 100) {
+            let direction = Math.random() > 0.5 ? 'H' : 'V'; // 水平或垂直
+            let row = Math.floor(Math.random() * size);
+            let col = Math.floor(Math.random() * size);
+
+            if (canPlace(grid, word, row, col, direction, size)) {
+                for (let i = 0; i < word.length; i++) {
+                    let r = direction === 'V' ? row + i : row;
+                    let c = direction === 'H' ? col + i : col;
+                    grid[r][c] = word[i];
+                    answerGrid[r][c] = word[i];
+                }
+                placed = true;
+            }
+            attempts++;
+        }
+    });
+
+    // 3. 填入隨機字母並渲染
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    renderGrid('grid', grid, alphabet, useUpper);
+    renderGrid('answerGrid', answerGrid, null, useUpper); // 答案版不填隨機字
+
+    // 4. 顯示單字清單
+    document.getElementById('wordDisplay').innerText = words.join(', ');
+}
+
+function canPlace(grid, word, row, col, dir, size) {
+    if (dir === 'H' && col + word.length > size) return false;
+    if (dir === 'V' && row + word.length > size) return false;
+    for (let i = 0; i < word.length; i++) {
+        let r = dir === 'V' ? row + i : row;
+        let c = dir === 'H' ? col + i : col;
+        if (grid[r][c] !== '' && grid[r][c] !== word[i]) return false;
+    }
+    return true;
+}
+
+function renderGrid(elementId, gridData, fillAlphabet, useUpper) {
+    const container = document.getElementById(elementId);
+    const size = gridData.length;
+    container.innerHTML = '';
+    container.style.gridTemplateColumns = `repeat(${size}, 30px)`;
+
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            let char = gridData[r][c];
+            if (char === '' || char === '-') {
+                char = fillAlphabet ? fillAlphabet[Math.floor(Math.random() * 26)] : '-';
+            }
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.innerText = useUpper ? char.toUpperCase() : char.toLowerCase();
+            container.appendChild(cell);
+        }
+    }
+}
+</script>
+
+</body>
+</html>
